@@ -105,8 +105,17 @@ onBeforeUnmount(() => window.removeEventListener("scroll", updateHeader));
           class="header-phone"
           >{{ config.public.phone }}</a
         ><NuxtLink to="/#contact" class="header-contact"
-          >Связаться <MessageCircle :size="17" :stroke-width="1.5" aria-hidden="true" /></NuxtLink
-        ><Sheet
+          >Связаться <MessageCircle :size="24" :stroke-width="1.5" aria-hidden="true" /></NuxtLink
+        >
+        <a
+          class="header-vk"
+          href="https://vk.ru/kvartiru_kupit39"
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="Наша группа ВКонтакте (откроется в новой вкладке)"
+          title="Наша группа ВКонтакте"
+        ><VkIcon /></a>
+        <Sheet
           v-model:open="menu"
           :title="config.public.siteName"
           description="Квартиры в Калининграде"
@@ -136,9 +145,20 @@ onBeforeUnmount(() => window.removeEventListener("scroll", updateHeader));
               ><span class="menu-link-icon" aria-hidden="true"><component :is="link.icon" :size="link.primary ? 25 : 22" :stroke-width="1.4" /></span><span class="menu-link-copy"><span>{{ link.shortLabel || link.label }}</span><small :id="'menu-description-' + link.to.slice(1)">{{ link.description }}</small></span></NuxtLink>
             </nav>
             <div class="menu-contact">
-              <p class="menu-label">
-                <MapPin :size="14" aria-hidden="true" />Калининград
-              </p>
+              <div class="menu-contact-heading">
+                <p class="menu-label">
+                  <MapPin :size="14" aria-hidden="true" />Калининград
+                </p>
+                <a
+                  class="menu-vk"
+                  href="https://vk.ru/kvartiru_kupit39"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Наша группа ВКонтакте (откроется в новой вкладке)"
+                  title="Наша группа ВКонтакте"
+                  @click="menu = false"
+                ><VkIcon width="24" height="24" /></a>
+              </div>
               <NuxtLink
                 to="/#contact"
                 class="menu-contact-link"
@@ -233,6 +253,27 @@ onBeforeUnmount(() => window.removeEventListener("scroll", updateHeader));
 }
 .glass-home-layout .brand {
   font-size: 1.25rem;
+}
+.header-vk {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 32px;
+  height: 44px;
+  color: #fff;
+  border-radius: 4px;
+}
+.header-vk:hover {
+  opacity: 0.75;
+}
+.header-vk:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+@media (max-width: 1100px) {
+  .header-vk {
+    display: none;
+  }
 }
 .brand-lockup {
   display: grid;
@@ -696,6 +737,26 @@ onBeforeUnmount(() => window.removeEventListener("scroll", updateHeader));
 .menu-contact-link svg {
   flex-shrink: 0;
 }
+.menu-contact-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.menu-contact-heading .menu-label {
+  margin-bottom: 0;
+}
+.menu-vk {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: #23476e;
+  color: #fff;
+}
 .menu-phone {
   display: flex;
   align-items: center;
@@ -711,12 +772,18 @@ onBeforeUnmount(() => window.removeEventListener("scroll", updateHeader));
   color: #245f9b;
 }
 .menu-contact-link:hover,
-.menu-contact-link:focus-visible {
+.menu-contact-link:focus-visible,
+.menu-vk:hover,
+.menu-vk:focus-visible {
   background: #364963;
 }
 .menu-navigation a:focus-visible,
-.menu-contact-link:focus-visible {
+.menu-contact-link:focus-visible,
+.menu-vk:focus-visible {
   outline-offset: -3px;
+}
+.menu-vk:focus-visible {
+  outline-color: #fff;
 }
 @media (prefers-reduced-motion: no-preference) {
   .menu-navigation a,
