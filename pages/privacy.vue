@@ -589,13 +589,19 @@ ol, ul {
   padding-left: 1.5em !important;
 }
 dl {
-    padding: 1em;
-    background: rgb(255 255 255 / 70%);
-    border-left: 5px solid;
-    margin: .75em 0;
+  margin-top: 2em;
 }
 dt {
   font-weight: bold;
   margin-bottom: .5em;
+}
+dt::after {
+  content: ' &mdash;';
+}
+dd {
+    padding: 1em;
+    background: rgb(255 255 255 / 70%);
+    border-left: 5px solid;
+    margin: .75em 0;
 }
 </style>
