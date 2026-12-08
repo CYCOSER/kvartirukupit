@@ -22,7 +22,7 @@ test('detail gallery reuses published complex photos after apartment images with
     getRouterParam: () => 'test-apartment',
     createError,
     db: { property: { findFirst: async (query: any) => {
-      assert.deepEqual(query.where, { slug: 'test-apartment', published: true });
+      assert.deepEqual(query.where, { published: true, OR: [{ slug: 'test-apartment' }, { slugAliases: { some: { slug: 'test-apartment' } } }] });
       assert.deepEqual(query.include.complex.where, { published: true });
       assert.deepEqual(query.include.complex.select.images, {
         where: { kind: 'photo' }, orderBy: { order: 'asc' },

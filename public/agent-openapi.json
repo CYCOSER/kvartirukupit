@@ -2,8 +2,8 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Квартирукупить — API для ИИ-агента",
-    "version": "1.1.0",
-    "description": "Редактирование статей блога, обложек, описаний и значков существующих объектов; управление тегами и их назначением. Все операции требуют Bearer-токен. HTTPS обязателен при удалённом подключении. JSON-тело до 256 КиБ, Content-Length обязателен. Не изменяет цены, заявки или CRM."
+    "version": "1.2.0",
+    "description": "Редактирование статей блога, обложек, адресов (slug), описаний и значков существующих объектов; управление тегами и их назначением. Старые адреса опубликованных объектов перенаправляются на актуальные с кодом 301. Все операции требуют Bearer-токен. HTTPS обязателен при удалённом подключении. JSON-тело до 256 КиБ, Content-Length обязателен. Не изменяет цены, заявки или CRM."
   },
   "servers": [
     {
@@ -409,6 +409,53 @@
         "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TagRelationsCreate" } } } },
         "responses": {
           "200": { "description": "Итог назначения", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TagAssignmentSummary" } } } },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/properties/{id}/slug": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "description": "Идентификатор из ответа API, не slug",
+          "schema": { "type": "string", "minLength": 1 }
+        }
+      ],
+      "patch": {
+        "operationId": "setPropertySlug",
+        "summary": "Изменить адрес объекта",
+        "description": "Меняет только slug существующего ЖК или квартиры, включая черновик. sourceId, sourceUrl, поля CRM и синхронизации, цена и публикация сохраняются. Повтор текущего slug безопасен; возврат на свой исторический адрес разрешён. Текущий или исторический адрес другого объекта возвращает 409. Старые публичные /catalog/{slug} опубликованного объекта возвращают 301 сразу на текущий адрес, без цепочки переходов, с сохранением параметров запроса. Для неопубликованного объекта текущие и прежние публичные адреса возвращают 404. Поиск списка по slug проверяет только текущий адрес; исторические адреса проверяются при PATCH.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/PropertySlugPatch" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Объект с актуальным адресом",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Property" }
+              }
+            }
+          },
+          "400": {
+            "description": "Некорректный slug или неизвестные поля",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          },
+          "404": {
+            "description": "Объект не найден",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          },
+          "409": {
+            "description": "Текущий или исторический адрес занят другим объектом",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          },
           "default": { "$ref": "#/components/responses/Error" }
         }
       }
@@ -1095,6 +1142,21 @@
           "limit",
           "offset"
         ]
+      },
+      "PropertySlugPatch": {
+        "type": "object",
+        "required": ["slug"],
+        "additionalProperties": false,
+        "properties": {
+          "slug": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "description": "Новый адрес объекта: латинские строчные буквы, цифры и одиночные дефисы между словами. Пробелы не удаляются и недопустимы.",
+            "example": "zhk-olivia"
+          }
+        }
       },
       "PropertyDescription": {
         "type": "object",

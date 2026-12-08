@@ -11,6 +11,7 @@ import { lockPropertyRelations } from './property-relations';
 import { ImportOwnershipLost, importInfrastructureError, type ImportConfig, type ImportExecution } from './import-execution';
 import { findApartmentLayout, indexApartmentLayouts, layoutScopeWhere, mergeLayoutAvailability, prepareApartmentLayout, sameApartmentLayout } from './apartment-layout';
 import { missingApartmentFloorPlans } from './apartment-layout-gallery';
+import { availablePropertySlug } from './property-slug';
 
 const json = (value: unknown) => JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue;
 type FeedDraft = ReturnType<typeof rf39Draft> & { complexSourceId?: string; aliasSourceIds?: string[]; unitPlanImageUrls?: string[]; floorPlanImageUrls?: string[] };
@@ -105,7 +106,7 @@ async function writeBatch(job: ImportJob, batch: Prepared[], execution: ImportEx
     const current = await existingProperties(tx, batch.flatMap(row =>
       [row.draft.data.sourceId, row.draft.complexSourceId, ...(row.draft.aliasSourceIds || [])]
         .filter((sourceId): sourceId is string => !!sourceId)));
-    const slugs = new Set((await tx.property.findMany({ where: { slug: { in: batch.map(row => row.draft.data.slug) } }, select: { slug: true } })).map(row => row.slug));
+    const slugs = new Set<string>();
     const creates: Prisma.PropertyCreateManyInput[] = [], images: Prisma.PropertyImageCreateManyInput[] = [], aliases: Prisma.PropertyImportSourceCreateManyInput[] = [];
     const propertiesById = new Map<string, (typeof current.properties)[number]>();
     const groupedIds = new Map<string, boolean>();
@@ -228,7 +229,7 @@ async function writeBatch(job: ImportJob, batch: Prepared[], execution: ImportEx
       } else {
         if (!row.imagesPrepared) throw createError({ statusCode: 409,
           data: { message: 'Карточка удалена во время синхронизации. Повторите запуск, чтобы создать её заново с фотографиями.' } });
-        const slug = slugs.has(source.slug) ? `${source.slug}-${randomUUID().slice(0, 8)}` : source.slug;
+        const slug = await availablePropertySlug(tx, source.slug, slugs);
         slugs.add(slug);
         creates.push({ ...source, id, slug, ...(isApartment ? { type: 'apartment', published: true, elite: true, complexId: requestedComplexId || null }
           : { type: 'complex', published: false, elite: false, complexId: null }), sourceMode: 'rf39-xml', layoutHash: row.layoutHash,

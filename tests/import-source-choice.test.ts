@@ -39,6 +39,7 @@ test('duplicate import defaults to Nmarket and preserves chosen CRM aliases and 
   let properties: any[] = [], aliases: any[] = [];
   const tx = {
     $executeRaw: async () => {},
+    propertySlugAlias: { findUnique: async () => null },
     property: {
       findUnique: async ({ where }: any) => where.id ? { type: 'complex' } : null,
       findMany: async ({ where }: any) => properties.filter(property => where.sourceId.in.includes(property.sourceId)),

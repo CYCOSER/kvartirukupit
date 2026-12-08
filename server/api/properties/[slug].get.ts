@@ -2,8 +2,9 @@ import { propertyFeatureSelect, publicComplexSelect, relatedApartmentSelect } fr
 import { withPublicTitle } from '../../../shared/property';
 import { normalizePropertyDescription } from '../../../shared/property-description';
 export default defineEventHandler(async (event) => {
+  const slug = getRouterParam(event, 'slug');
   const property = await db.property.findFirst({
-    where: { slug: getRouterParam(event, 'slug'), published: true },
+    where: { published: true, OR: [{ slug }, { slugAliases: { some: { slug } } }] },
     omit: { rf39Baseline: true },
     include: {
       features: propertyFeatureSelect,

@@ -4,6 +4,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { PrismaClient } from "@prisma/client";
 import { z } from "zod";
 import { propertySchema } from "../shared/property";
+import { lockPropertyRelations } from "../server/utils/property-relations";
+import { isPropertySlugTaken } from "../server/utils/property-slug";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const sourceUrl = z
@@ -149,6 +151,7 @@ export async function importCatalog(db: PrismaClient, input: unknown) {
   return db.$transaction(
     async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(731905221)`;
+      await lockPropertyRelations(tx);
       const archived = await tx.property.updateMany({
         where: {
           elite: false,
@@ -177,6 +180,8 @@ export async function importCatalog(db: PrismaClient, input: unknown) {
           ...(latitude !== null && longitude !== null ? { latitude, longitude } : {}),
           sourceFetchedAt: new Date(source.sourceFetchedAt),
         };
+        if (!existing && await isPropertySlugTaken(tx, slug))
+          throw new Error(`Slug already exists: ${slug}`);
         const property = await tx.property.upsert({
           where: { sourceId: project.sourceId },
           create: { ...data, slug, published, featured, status },

@@ -65,11 +65,20 @@ model Property {
   images             PropertyImage[]
   leads              Lead[]
   importSources      PropertyImportSource[]
+  slugAliases        PropertySlugAlias[]
   tagRelations       TagRelation[]
 
   @@index([published, status])
   @@index([complexId])
   @@index([layoutHash])
+}
+
+model PropertySlugAlias {
+  slug       String   @id
+  propertyId String
+  property   Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+
+  @@index([propertyId])
 }
 
 enum PropertyFeatureGroup {

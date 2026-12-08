@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { createError, isError } from 'h3';
 import type { Prisma } from '@prisma/client';
 import { db } from './db';
@@ -11,6 +10,7 @@ import { importInfrastructureError, type ImportExecution } from './import-execut
 import { rf39FeedBaseline } from '../../shared/rf39-feed-merge';
 import { findApartmentLayout, indexApartmentLayouts, layoutScopeWhere, mergeLayoutAvailability, prepareApartmentLayout } from './apartment-layout';
 import { missingApartmentFloorPlans } from './apartment-layout-gallery';
+import { availablePropertySlug } from './property-slug';
 
 type Draft = ReturnType<typeof nmarketDraft> | ReturnType<typeof rf39Draft>;
 
@@ -88,7 +88,7 @@ export async function importProperty(draft: Draft, complexId?: string, detectPla
       const property = await tx.property.create({ data: {
         ...draft.data, complexId: complexId || null, layoutHash,
         ...(draft.data.sourceId.startsWith('rf39:') ? { rf39Baseline: rf39FeedBaseline(draft.data) as Prisma.InputJsonValue } : {}),
-        slug: await tx.property.findUnique({ where: { slug: draft.data.slug } }) ? `${draft.data.slug}-${randomUUID().slice(0, 8)}` : draft.data.slug,
+        slug: await availablePropertySlug(tx, draft.data.slug),
         sourceNote: [`Копия из ${draft.data.sourceName}. Проверьте цену, наличие и характеристики${draft.data.published ? '.' : ' перед публикацией.'}`, ...draft.warnings].join('\n'),
         images: { create: images },
       }, select: { id: true } });

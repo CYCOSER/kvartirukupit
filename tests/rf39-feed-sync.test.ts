@@ -27,7 +27,7 @@ const layoutDraft = (id: number, complex: number, price: number, floor: number, 
 async function fixture(ids: number[], extraPlan = {}) {
   const dir = await mkdtemp(join(tmpdir(), 'newh-feed-sync-'));
   const previousFetch = globalThis.fetch, previousDir = process.env.UPLOAD_DIR;
-  const tables: Record<string, any[]> = { property: [], propertyImportSource: [], propertyImage: [], importJobItem: [], importJob: [], feedSyncSetting: [], importImageCache: [], imageFingerprint: [] };
+  const tables: Record<string, any[]> = { property: [], propertyImportSource: [], propertySlugAlias: [], propertyImage: [], importJobItem: [], importJob: [], feedSyncSetting: [], importImageCache: [], imageFingerprint: [] };
   const originals: [any, string, any][] = [];
   const writes = { cardBatches: 0, afterCardBatch: (() => {}) as () => void };
   const replace = (target: any, key: string, value: any) => { originals.push([target, key, target[key]]); target[key] = value; };
@@ -158,6 +158,24 @@ test('feed sync publishes aliases without replacing primary data and removes onl
     assert.deepEqual([job.status, job.created, job.updated, job.existing, job.processed, job.unpublished], ['completed', 2, 2, 0, 4, 1]);
     assert.equal(f.writes.cardBatches, 1);
     assert.ok(f.tables.feedSyncSetting![0].lastSuccessAt instanceof Date);
+  } finally { await f.close(); }
+});
+
+test('feed sync preserves historical URLs when new objects request the same slug in one batch', async () => {
+  const f = await fixture([1, 2]);
+  try {
+    f.tables.property!.push(property(99, { sourceId: 'nmarket:apartment:99', slug: 'editor-slug' }));
+    f.tables.propertySlugAlias!.push({ slug: 'robj-1', propertyId: 'property-99' });
+    f.tables.importJobItem!.find(row => row.id === 'work-2').payload.data.slug = 'robj-1';
+    await f.run();
+    const first = f.tables.property!.find(row => row.sourceId === 'rf39:1');
+    const second = f.tables.property!.find(row => row.sourceId === 'rf39:2');
+    assert.match(first.slug, /^robj-1-[a-f0-9]{8}$/);
+    assert.match(second.slug, /^robj-1-[a-f0-9]{8}$/);
+    assert.notEqual(first.slug, second.slug);
+    assert.equal(f.tables.property!.find(row => row.id === 'property-99').slug, 'editor-slug');
+    assert.deepEqual(f.tables.propertySlugAlias, [{ slug: 'robj-1', propertyId: 'property-99' }]);
+    assert.equal(f.tables.importJob![0].status, 'completed');
   } finally { await f.close(); }
 });
 

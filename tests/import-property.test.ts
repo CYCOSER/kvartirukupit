@@ -54,7 +54,8 @@ test('import converts marked plans, keeps CRM publication flags and skips failed
     findUnique: async ({ where }: any) => where.id ? { type: 'complex' } : null,
     findMany: async () => [],
     create: async ({ data }: any) => { created = data; return { id: 'new-apartment' }; },
-  }, propertyImportSource: { findMany: async () => [], findUnique: async () => null, upsert: async () => {} } };
+  }, propertyImportSource: { findMany: async () => [], findUnique: async () => null, upsert: async () => {} },
+  propertySlugAlias: { findUnique: async () => null } };
   db.$transaction = (async (callback: any) => callback(tx)) as any;
   globalThis.fetch = async url => new Response(String(url).endsWith('plan.png') ? source : photoSource, { headers: { 'Content-Type': 'image/png' } });
   const draft = () => ({ ...rf39Draft({ id: 123, type: 'Квартиры - вторичное жильё', deal_type: 'sale' }),

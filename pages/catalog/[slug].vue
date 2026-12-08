@@ -20,6 +20,8 @@ if (!p.value)
     statusCode: error.value?.statusCode || 404,
     statusMessage: "Объект не найден",
   });
+if (p.value.slug !== route.params.slug)
+  await navigateTo({ path: '/catalog/' + p.value.slug, query: route.query, hash: route.hash }, { redirectCode: 301, replace: true });
 const config = useRuntimeConfig();
 const readiness = computed(() => formatReadiness(p.value!.readiness, p.value!.constructionStatus) || 'Уточняется');
 const heroImage = computed(() => p.value?.images.find((image) => image.kind !== 'plan') || p.value?.images[0]);

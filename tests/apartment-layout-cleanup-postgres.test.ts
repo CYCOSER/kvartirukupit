@@ -61,9 +61,11 @@ test('PostgreSQL safely merges imported apartments with equal complete layouts',
   }
   const plan = await file('#cc4411'), samePlan = await file('#cc4411', true), otherPlan = await file('#1144cc');
 
-  await t.test('preview preserves records; apply retains first edits and moves source identities, leads and unique galleries', async () => {
+  await t.test('preview preserves records; apply retains first edits and moves source identities, historical URLs, leads and unique galleries', async () => {
     const keeper = await apartment(plan, { createdAt: new Date('2020-01-01'), availableFloors: [2], title: 'Ручной заголовок' });
     const duplicate = await apartment(samePlan, { createdAt: new Date('2021-01-01'), price: 6000000, availableFloors: [7] });
+    const historicalSlug = 'former-' + duplicate.slug;
+    await db.propertySlugAlias.create({ data: { slug: historicalSlug, propertyId: duplicate.id } });
     const photo = await file('#229966');
     const uniquePhoto = await db.propertyImage.create({ data: { propertyId: duplicate.id, file: photo, originalFile: photo, alt: 'Особое фото', order: 1 } });
     await db.imageUpscale.create({ data: { imageId: uniquePhoto.id, sourceFile: photo, mode: 'photo', status: 'failed' } });
@@ -86,6 +88,7 @@ test('PostgreSQL safely merges imported apartments with equal complete layouts',
     assert.equal(preview.price, 6000000);
     assert.deepEqual(preview.availableFloors, [2, 7, 9, 12]);
     assert.equal(await db.property.count(), 2);
+    assert.equal((await db.propertySlugAlias.findUniqueOrThrow({ where: { slug: historicalSlug } })).propertyId, duplicate.id);
     const result = await deduplicateApartmentLayout(duplicate.id, true, floors);
     assert.equal(result.merged, 1);
     const remaining = await db.property.findUniqueOrThrow({ where: { id: keeper.id }, include: { images: true, importSources: true } });
@@ -108,6 +111,9 @@ test('PostgreSQL safely merges imported apartments with equal complete layouts',
     assert.deepEqual(new Set((await db.tagRelation.findMany({ where: { propertyId: keeper.id } })).map(relation => relation.tagId)),
       new Set([commonTag.id, extraTag.id]));
     assert.equal(await db.property.findUnique({ where: { id: duplicate.id } }), null);
+    const historicalUrl = await db.propertySlugAlias.findUniqueOrThrow({ where: { slug: historicalSlug }, include: { property: { select: { slug: true } } } });
+    assert.equal(historicalUrl.propertyId, keeper.id);
+    assert.equal(historicalUrl.property.slug, keeper.slug);
     assert.deepEqual(await readdir(dir), files);
     assert.equal((await deduplicateApartmentLayout(keeper.id, true, floors)).merged, 0);
   });

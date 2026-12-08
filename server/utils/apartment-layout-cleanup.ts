@@ -155,6 +155,7 @@ export async function deduplicateApartmentLayout(propertyId: string, apply = fal
             create: { sourceId, propertyId: keeper.id, ...availability }, update: availability });
           if (duplicateIds.length) {
             await tx.lead.updateMany({ where: { propertyId: { in: duplicateIds } }, data: { propertyId: keeper.id } });
+            await tx.propertySlugAlias.updateMany({ where: { propertyId: { in: duplicateIds } }, data: { propertyId: keeper.id } });
             const tags = await tx.tagRelation.findMany({ where: { propertyId: { in: duplicateIds } }, select: { tagId: true } });
             if (tags.length) await tx.tagRelation.createMany({ data: tags.map(({ tagId }) => ({ tagId, propertyId: keeper.id })), skipDuplicates: true });
             let order = 0;

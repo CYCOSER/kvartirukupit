@@ -233,6 +233,7 @@ test("local import archives old records once and preserves manual changes on res
   let imageSequence = 0;
   const tx = {
     $executeRaw: async () => 1,
+    propertySlugAlias: { findUnique: async () => null },
     property: {
       updateMany: async ({
         where,
@@ -253,8 +254,8 @@ test("local import archives old records once and preserves manual changes on res
         }
         return { count };
       },
-      findUnique: async ({ where }: { where: { sourceId: string } }) =>
-        records.get(where.sourceId) || null,
+      findUnique: async ({ where }: { where: { sourceId?: string; slug?: string } }) =>
+        (where.sourceId ? records.get(where.sourceId) : [...records.values()].find(record => record.slug === where.slug)) || null,
       upsert: async ({
         where,
         create,

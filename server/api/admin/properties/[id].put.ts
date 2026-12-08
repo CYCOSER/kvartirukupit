@@ -3,6 +3,7 @@ import { rf39ManualBaseline } from '~/shared/rf39-feed-merge';
 import { lockPropertyRelations, validatePropertyRelation, propertyFeatureSelect } from '../../../utils/property-relations';
 import { validatePropertyFeatureSelection } from '../../../utils/property-features';
 import { syncPropertyFeatureTags } from '../../../utils/tag-assignments';
+import { changePropertySlug } from '../../../utils/property-slug';
 export default defineEventHandler(async (event) => {
   let submitted: ReturnType<typeof parsePropertyUpdate>;
   try { submitted = parsePropertyUpdate(await readBody(event)); }
@@ -21,17 +22,9 @@ export default defineEventHandler(async (event) => {
     catch {
       throw createError({ statusCode: 409, data: { message: 'Объект изменился во время редактирования. Обновите страницу и проверьте связанные поля.' } });
     }
-    if (
-      await tx.property.findFirst({
-        where: { slug: data.slug, id: { not: id } },
-      })
-    )
-      throw createError({
-        statusCode: 409,
-        statusMessage: 'Slug already exists',
-      });
     await validatePropertyRelation(tx, data, existing);
     await validatePropertyFeatureSelection(tx, data, existing);
+    await changePropertySlug(tx, existing, data.slug);
     const edited = propertyEditFields.filter(field => JSON.stringify(current[field]) !== JSON.stringify(data[field]));
     const { featureIds, ...fields } = data;
     const property = await tx.property.update({
