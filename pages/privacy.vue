@@ -596,7 +596,7 @@ dt {
   margin-bottom: .5em;
 }
 dt::after {
-  content: ' &mdash;';
+  content: ' —';
 }
 dd {
     padding: 1em;
