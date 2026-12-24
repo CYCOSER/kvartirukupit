@@ -7,6 +7,7 @@ import { changePropertySlug } from './property-slug';
 
 export const agentPropertySelect = {
   id: true, title: true, slug: true, type: true, location: true, address: true,
+  latitude: true, longitude: true,
   description: true, published: true, updatedAt: true, complexId: true,
   housingMarket: true, price: true, area: true, bedrooms: true, floors: true,
   availableFloors: true, status: true, readiness: true, finish: true,

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createApp, createRouter, toWebHandler } from 'h3';
 import { db } from '../server/utils/db';
 import list from '../server/api/agent/v1/properties/index.get';
+import create from '../server/api/agent/v1/properties/index.post';
 import get from '../server/api/agent/v1/properties/[id].get';
 import patch from '../server/api/agent/v1/properties/[id]/description.patch';
 import clear from '../server/api/agent/v1/properties/[id]/description.delete';
@@ -10,6 +11,7 @@ import { agentPropertySelect } from '../server/utils/agent-properties';
 
 const router = createRouter()
   .get('/properties', list)
+  .post('/properties', create)
   .get('/properties/:id', get)
   .patch('/properties/:id/description', patch)
   .delete('/properties/:id/description', clear);
@@ -43,6 +45,76 @@ function mockProperty(t: TestContext, current: Record<string, unknown> | null = 
   });
   return { findMany, count, findUnique, update, transaction, lock };
 }
+
+const draft = { type: 'complex', title: 'ЖК Пример', slug: 'zhk-primer', location: 'Калининград' };
+
+function mockCreation(t: TestContext) {
+  const original = db.$transaction;
+  const lock = t.mock.fn(async () => 1);
+  const insert = t.mock.fn(async ({ data }: any) => ({ id: 'new', ...data }));
+  const transaction = t.mock.fn(async (callback: any) => callback({
+    $executeRaw: lock,
+    property: {
+      findUnique: async ({ where }: any) => where.slug === 'taken' || where.id === 'parent'
+        ? { id: 'parent', type: 'complex' } : null,
+      create: insert,
+    },
+    propertySlugAlias: { findUnique: async ({ where }: any) => where.slug === 'former' ? { propertyId: 'parent' } : null },
+  }));
+  db.$transaction = transaction as any;
+  t.after(() => { db.$transaction = original; });
+  return { transaction, lock, insert };
+}
+
+test('agent creates a manual draft with admin defaults and returns the property detail', async (t) => {
+  const { lock, insert } = mockCreation(t);
+  const response = await request('/properties', 'POST', draft);
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).id, 'new');
+  assert.equal(lock.mock.callCount(), 1);
+  const { data, select } = insert.mock.calls[0]!.arguments[0];
+  assert.deepEqual(select, agentPropertySelect);
+  assert.equal(data.published, false);
+  assert.equal(data.price, null);
+  assert.equal(data.readiness, 'Уточняется');
+  assert.equal(data.finish, 'Уточняется');
+  assert.equal(data.description, '');
+  assert.deepEqual(data.utilities, []);
+  assert.equal(data.slug, draft.slug);
+  assert.equal('sourceId' in data, false);
+});
+
+test('agent links an apartment only to an existing complex and normalizes its floors', async (t) => {
+  const { insert } = mockCreation(t);
+  const apartment = { ...draft, type: 'apartment', complexId: 'parent', availableFloors: [7, 4, 7], published: false };
+  assert.equal((await request('/properties', 'POST', { ...apartment, complexId: 'missing' })).status, 400);
+  const response = await request('/properties', 'POST', apartment);
+  assert.equal(response.status, 200);
+  assert.equal(insert.mock.callCount(), 1);
+  const data = insert.mock.calls[0]!.arguments[0].data;
+  assert.equal(data.complexId, 'parent');
+  assert.deepEqual(data.availableFloors, [4, 7]);
+});
+
+test('agent rejects malformed drafts and privileged fields before writing', async (t) => {
+  const { transaction } = mockCreation(t);
+  for (const fields of [
+    { type: undefined }, { title: '  ' }, { location: undefined }, { slug: 'bad--slug' },
+    { complexId: 'parent' }, { latitude: 54.7 }, { housingMarket: 'newbuild' },
+    { published: true }, { price: 100 }, { sourceId: 'rf39:1' }, { rf39ComplexId: '1' },
+    { featured: true }, { demo: true }, { featureIds: ['badge'] }, { unknown: null },
+  ]) {
+    assert.equal((await request('/properties', 'POST', { ...draft, ...fields })).status, 400, JSON.stringify(fields));
+  }
+  assert.equal(transaction.mock.callCount(), 0);
+});
+
+test('agent cannot reuse current or historical slugs on creation', async (t) => {
+  const { insert } = mockCreation(t);
+  for (const slug of ['taken', 'former'])
+    assert.equal((await request('/properties', 'POST', { ...draft, slug })).status, 409);
+  assert.equal(insert.mock.callCount(), 0);
+});
 
 test('agent property listing paginates and filters unpublished objects without exposing internal fields', async (t) => {
   const mock = mockProperty(t);

@@ -1,6 +1,7 @@
 import type { Prisma } from '@prisma/client';
 import { createError } from 'h3';
 import type { PropertyInput } from '../../shared/property';
+import { isPropertySlugTaken } from './property-slug';
 
 export const propertyFeatureSelect = {
   select: { id: true, name: true, group: true },
@@ -24,6 +25,13 @@ export const relatedApartmentSelect = {
 export async function lockPropertyRelations(tx: Prisma.TransactionClient) {
   // The same lock protects a complex type change and apartments linked in another request.
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('property-complex-relations'))`;
+}
+
+export async function validateNewProperty(tx: Prisma.TransactionClient, data: PropertyInput) {
+  await lockPropertyRelations(tx);
+  if (await isPropertySlugTaken(tx, data.slug))
+    throw createError({ statusCode: 409, statusMessage: 'Slug already exists' });
+  await validatePropertyRelation(tx, data);
 }
 
 export async function validatePropertyRelation(
